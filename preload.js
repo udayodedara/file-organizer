@@ -8,5 +8,8 @@ contextBridge.exposeInMainWorld('api', {
   cancel: () => ipcRenderer.invoke('cancel'),
   pathForFile: (file) => webUtils.getPathForFile(file),
   onProgress: (cb) => ipcRenderer.on('progress', (_e, p) => cb(p)),
+  onNerd: (cb) => ipcRenderer.on('nerd', (_e, b) => cb(b)),
+  setNerdLayout: (on) => ipcRenderer.invoke('set-nerd-layout', on),
+  exportReport: () => ipcRenderer.invoke('export-report'),
   platform: process.platform,
 });

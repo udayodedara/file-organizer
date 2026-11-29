@@ -67,38 +67,43 @@ async function scanFiles(root, mode, shouldStop, onScan) {
   return files;
 }
 
-/** macOS only: Spotlight content creation date (works for photos and videos). */
-function mdlsYear(file) {
+/** macOS only: Spotlight content creation date (works for photos and videos). Returns the raw mdls string (UTC). */
+function mdlsDate(file) {
   return new Promise((resolve) => {
     execFile('mdls', ['-raw', '-name', 'kMDItemContentCreationDate', file], (err, stdout) => {
       if (err) return resolve(null);
       const s = String(stdout).trim();
-      if (!s || s === '(null)') return resolve(null);
-      resolve(s.split('-')[0]);
+      resolve(!s || s === '(null)' ? null : s);
     });
   });
 }
 
-async function exifYear(file) {
+async function exifDate(file) {
   if (!EXIF_EXTS.has(path.extname(file).toLowerCase())) return null;
   try {
     const data = await exifr.parse(file, { pick: ['DateTimeOriginal', 'CreateDate', 'ModifyDate'] });
-    const d = data && (data.DateTimeOriginal || data.CreateDate || data.ModifyDate);
-    if (d instanceof Date && !isNaN(d)) return String(d.getFullYear());
+    for (const tag of ['DateTimeOriginal', 'CreateDate', 'ModifyDate']) {
+      const d = data && data[tag];
+      if (d instanceof Date && !isNaN(d)) return { tag, date: d };
+    }
   } catch {
     /* not parseable */
   }
   return null;
 }
 
-async function detectYear(file) {
-  let year = await exifYear(file);
-  if (!isValidYear(year) && process.platform === 'darwin') year = await mdlsYear(file);
-  if (!isValidYear(year)) {
-    const st = await fsp.stat(file);
-    year = String(st.mtime.getFullYear());
+/** Returns { year, source, date } where source says which metadata decided the year. */
+async function detectYear(file, st) {
+  const exif = await exifDate(file);
+  if (exif && isValidYear(exif.date.getFullYear())) {
+    return { year: String(exif.date.getFullYear()), source: `EXIF ${exif.tag}`, date: exif.date.toISOString() };
   }
-  return year;
+  if (process.platform === 'darwin') {
+    const raw = await mdlsDate(file);
+    const year = raw && raw.split('-')[0];
+    if (isValidYear(year)) return { year, source: 'Spotlight (mdls, UTC)', date: raw };
+  }
+  return { year: String(st.mtime.getFullYear()), source: 'File modified date', date: st.mtime.toISOString() };
 }
 
 async function moveFile(src, dest) {
@@ -130,10 +135,14 @@ async function uniqueDest(dir, filename) {
  * Organize files under sourceDir into sourceDir/YYYY folders (mode 'year')
  * or sourceDir/<Category> folders (mode 'type').
  * @param {string} sourceDir
- * @param {{ onProgress: Function, shouldStop: Function, dryRun?: boolean, mode?: 'year'|'type' }} opts
+ * Optional nerd-mode hooks: onLog({ t, level, msg }) and onFile(record) for every processed file.
+ * @param {{ onProgress: Function, shouldStop: Function, dryRun?: boolean, mode?: 'year'|'type',
+ *           onLog?: Function, onFile?: Function }} opts
  */
-async function organize(sourceDir, { onProgress, shouldStop, dryRun = false, mode = 'year' }) {
+async function organize(sourceDir, { onProgress, shouldStop, dryRun = false, mode = 'year', onLog = () => {}, onFile = () => {} }) {
   const startedAt = Date.now();
+  const log = (level, msg) => onLog({ t: Date.now(), level, msg });
+  log('info', `Start: mode=${mode}, dryRun=${dryRun}, folder=${sourceDir}, platform=${process.platform}`);
   onProgress({ phase: 'scanning', found: 0, current: sourceDir });
 
   const files = await scanFiles(sourceDir, mode, shouldStop, (found, dir) =>
@@ -141,31 +150,57 @@ async function organize(sourceDir, { onProgress, shouldStop, dryRun = false, mod
   );
 
   const total = files.length;
+  log('info', `Scan finished: ${total} files found in ${Date.now() - startedAt} ms`);
   const years = {};
   const errors = [];
   let moved = 0;
 
   for (let i = 0; i < total; i++) {
     if (shouldStop()) {
-      return { status: 'cancelled', total, moved, processed: i, years, errors, elapsedMs: Date.now() - startedAt };
+      log('warn', `Cancelled by user after ${i} of ${total} files`);
+      return { status: 'cancelled', total, moved, processed: i, years, errors, elapsedMs: Date.now() - startedAt, dryRun, mode };
     }
     const file = files[i];
     onProgress({ phase: 'processing', processed: i, total, moved, current: file, years, errorCount: errors.length });
 
+    const t0 = Date.now();
+    const rec = { src: file, name: path.basename(file), ext: path.extname(file).toLowerCase() || '(none)', type: detectType(file) };
     try {
-      const group = mode === 'type' ? detectType(file) : await detectYear(file);
-      years[group] = (years[group] || 0) + 1;
-      if (!dryRun) {
-        const groupDir = path.join(sourceDir, group);
-        await fsp.mkdir(groupDir, { recursive: true });
-        const dest = await uniqueDest(groupDir, path.basename(file));
-        await moveFile(file, dest);
+      const st = await fsp.stat(file);
+      rec.size = st.size;
+      if (mode === 'type') {
+        rec.group = rec.type;
+        rec.source = `Extension ${rec.ext}`;
+      } else {
+        const info = await detectYear(file, st);
+        rec.group = info.year;
+        rec.source = info.source;
+        rec.date = info.date;
       }
+      years[rec.group] = (years[rec.group] || 0) + 1;
+      const groupDir = path.join(sourceDir, rec.group);
+      if (!dryRun) {
+        await fsp.mkdir(groupDir, { recursive: true });
+        rec.dest = await uniqueDest(groupDir, rec.name);
+        await moveFile(file, rec.dest);
+        rec.status = 'moved';
+      } else {
+        rec.dest = path.join(groupDir, rec.name);
+        rec.status = 'preview';
+      }
+      log('info', `${dryRun ? 'Would move' : 'Moved'} ${file} → ${rec.group}/ (${rec.source}${rec.date ? ', ' + rec.date : ''})`);
+      if (path.basename(rec.dest) !== rec.name) log('warn', `Name clash: ${rec.name} saved as ${path.basename(rec.dest)}`);
       moved++;
     } catch (err) {
+      rec.status = 'error';
+      rec.error = err.message;
       errors.push({ file, message: err.message });
+      log('error', `${file}: ${err.message}`);
     }
+    rec.ms = Date.now() - t0;
+    onFile(rec);
   }
+  log('info', `Finished: ${moved} ${dryRun ? 'previewed' : 'moved'}, ${errors.length} errors, ${Date.now() - startedAt} ms total`);
 
   onProgress({ phase: 'processing', processed: total, total, moved, current: '', years, errorCount: errors.length });
   return { status: 'done', total, moved, processed: total, years, errors, elapsedMs: Date.now() - startedAt, dryRun, mode };

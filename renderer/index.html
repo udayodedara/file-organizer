@@ -9,6 +9,7 @@
 <body>
   <div class="titlebar-drag"></div>
   <main class="app">
+    <div class="main-col">
     <header>
       <div class="logo">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8M8 16h5"/></svg>
@@ -17,6 +18,11 @@
         <h1>File Year Organizer</h1>
         <p class="sub">Sort photos, videos and files into folders by year or by file type.</p>
       </div>
+      <label class="switch" title="Show file list, detection details and process log">
+        <input type="checkbox" id="nerdToggle" />
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+        <span class="switch-label">Nerd mode</span>
+      </label>
     </header>
 
     <section id="dropzone" class="card dropzone">
@@ -73,6 +79,7 @@
       <div id="years" class="years"></div>
     </section>
 
+
     <footer>
       <label class="check">
         <input type="checkbox" id="dryRun" />
@@ -84,6 +91,55 @@
         <button id="startBtn" class="btn primary" disabled>Start Sorting</button>
       </div>
     </footer>
+    </div>
+
+    <aside id="nerdPanel" class="card nerd hidden">
+      <div class="nerd-head">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-tab="summary">Summary</button>
+          <button type="button" class="tab" data-tab="files">Files <span id="filesCount" class="tab-count">0</span></button>
+          <button type="button" class="tab" data-tab="log">Log <span id="logCount" class="tab-count">0</span></button>
+        </div>
+        <button id="exportBtn" class="btn ghost small" disabled>Export…</button>
+      </div>
+
+      <div id="tab-summary" class="tab-body">
+        <dl id="summaryList" class="kv"></dl>
+        <div class="breakdowns">
+          <div><div class="bd-title">By folder</div><div id="bdGroup" class="bd"></div></div>
+          <div><div class="bd-title">By file type</div><div id="bdType" class="bd"></div></div>
+          <div><div class="bd-title">By extension</div><div id="bdExt" class="bd"></div></div>
+          <div><div class="bd-title">Decided by</div><div id="bdSource" class="bd"></div></div>
+        </div>
+      </div>
+
+      <div id="tab-files" class="tab-body hidden">
+        <div class="files-tools">
+          <input id="fileSearch" class="search" type="search" placeholder="Filter by name, type, folder, source, status…" />
+          <select id="statusFilter" class="select">
+            <option value="">All statuses</option>
+            <option value="moved">Moved</option>
+            <option value="preview">Preview</option>
+            <option value="error">Errors</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table class="files">
+            <thead><tr><th>Name</th><th>Status</th><th>Type</th><th>Size</th><th>Folder</th><th>Decided by</th><th>Date</th></tr></thead>
+            <tbody id="filesBody"></tbody>
+          </table>
+        </div>
+        <div id="filesNote" class="note"></div>
+      </div>
+
+      <div id="tab-log" class="tab-body hidden">
+        <div class="files-tools">
+          <label class="check small"><input type="checkbox" id="logErrorsOnly" /><span>Warnings &amp; errors only</span></label>
+          <label class="check small"><input type="checkbox" id="logFollow" checked /><span>Auto-scroll</span></label>
+        </div>
+        <pre id="logBox" class="log mono"></pre>
+      </div>
+    </aside>
 
     <div id="toast" class="toast hidden"></div>
   </main>
