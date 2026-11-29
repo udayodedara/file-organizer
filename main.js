@@ -14,7 +14,7 @@ function createWindow() {
     height: 760,
     minWidth: 620,
     minHeight: 560,
-    title: 'File Year Organizer',
+    title: 'File Organizer',
     backgroundColor: '#0f1115',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {

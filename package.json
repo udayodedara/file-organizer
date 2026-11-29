@@ -1,8 +1,8 @@
 {
-  "name": "file-year-organizer",
-  "productName": "File Year Organizer",
+  "name": "file-organizer",
+  "productName": "File Organizer",
   "version": "1.0.0",
-  "description": "Sort files into year folders based on capture/creation date",
+  "description": "Sort files into folders by year (capture/creation date) or by file type",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -12,8 +12,8 @@
     "dist:linux": "electron-builder --linux"
   },
   "build": {
-    "appId": "com.fileorganizer.yearsort",
-    "productName": "File Year Organizer",
+    "appId": "com.fileorganizer.app",
+    "productName": "File Organizer",
     "files": [
       "main.js",
       "preload.js",
