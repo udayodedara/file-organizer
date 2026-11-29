@@ -57,7 +57,7 @@ ipcMain.handle('cancel', () => {
   stopRequested = true;
 });
 
-ipcMain.handle('start', async (_e, { folder, dryRun }) => {
+ipcMain.handle('start', async (_e, { folder, dryRun, mode }) => {
   if (running) throw new Error('Already running');
   running = true;
   stopRequested = false;
@@ -78,7 +78,7 @@ ipcMain.handle('start', async (_e, { folder, dryRun }) => {
   };
 
   try {
-    const result = await organize(folder, { onProgress, shouldStop: () => stopRequested, dryRun });
+    const result = await organize(folder, { onProgress, shouldStop: () => stopRequested, dryRun, mode: mode === 'type' ? 'type' : 'year' });
     if (pending) send(pending);
     return result;
   } finally {

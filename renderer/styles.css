@@ -61,6 +61,15 @@ h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
 .folder-label { font-weight: 600; }
 .folder-path { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
 
+.mode-card { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 14px 18px; }
+.mode-title { font-weight: 600; }
+.mode-hint { color: var(--muted); font-size: 12px; }
+.segmented { display: inline-flex; background: var(--chip); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px; }
+.seg { font: inherit; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 8px; padding: 7px 14px; background: transparent; color: var(--muted); cursor: pointer; transition: background .15s, color .15s; }
+.seg:hover:not(:disabled):not(.active) { color: var(--text); }
+.seg.active { background: var(--card); color: var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.seg:disabled { opacity: .5; cursor: not-allowed; }
+
 .progress-card { display: flex; flex-direction: column; gap: 14px; }
 .progress-head { display: flex; justify-content: space-between; align-items: flex-end; }
 .phase { font-weight: 600; font-size: 15px; }

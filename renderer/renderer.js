@@ -8,6 +8,26 @@ const els = {
   years: $('years'), toast: $('toast'),
 };
 
+const modeButtons = [...document.querySelectorAll('.seg[data-mode]')];
+const MODE_HINTS = {
+  year: 'Folders like 2023, 2024 based on capture / creation date.',
+  type: 'Folders like Images, Videos, Documents, Audio, Archives, Others.',
+};
+let mode = 'year';
+try { if (localStorage.getItem('sortMode') === 'type') mode = 'type'; } catch {}
+
+function setMode(m) {
+  mode = m;
+  modeButtons.forEach((b) => {
+    const on = b.dataset.mode === m;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-checked', String(on));
+  });
+  $('modeHint').textContent = MODE_HINTS[m];
+  try { localStorage.setItem('sortMode', m); } catch {}
+  if (!running) resetProgress();
+}
+
 let folder = null;
 let running = false;
 let processStart = 0;
@@ -59,7 +79,8 @@ function resetProgress() {
 }
 
 function renderYears(years) {
-  const entries = Object.entries(years || {}).sort(([a], [b]) => a.localeCompare(b));
+  const entries = Object.entries(years || {}).sort(([a, ca], [b, cb]) =>
+    mode === 'type' ? cb - ca : a.localeCompare(b));
   els.years.innerHTML = entries
     .map(([y, c]) => `<span class="year-chip"><b>${y}</b>${fmt(c)}</span>`)
     .join('');
@@ -70,6 +91,7 @@ function setRunning(r) {
   els.startBtn.disabled = r || !folder;
   els.browseBtn.disabled = r;
   els.dryRun.disabled = r;
+  modeButtons.forEach((b) => (b.disabled = r));
   els.cancelBtn.classList.toggle('hidden', !r);
   els.startBtn.textContent = r ? 'Sorting…' : 'Start Sorting';
 }
@@ -114,7 +136,7 @@ async function start() {
   setRunning(true);
   const dryRun = els.dryRun.checked;
   try {
-    const r = await window.api.start(folder, dryRun);
+    const r = await window.api.start(folder, dryRun, mode);
     els.barFill.classList.remove('active');
     renderYears(r.years);
     els.statMoved.textContent = fmt(r.moved);
@@ -134,7 +156,7 @@ async function start() {
       els.barFill.classList.add('done');
       const verb = r.dryRun ? 'would be sorted' : 'sorted';
       els.phase.textContent = r.dryRun ? 'Preview complete' : 'Done!';
-      els.counts.textContent = `${fmt(r.moved)} files ${verb} into ${Object.keys(r.years).length} year folders in ${fmtTime(r.elapsedMs / 1000)}` +
+      els.counts.textContent = `${fmt(r.moved)} files ${verb} into ${Object.keys(r.years).length} ${r.mode === 'type' ? 'type' : 'year'} folders in ${fmtTime(r.elapsedMs / 1000)}` +
         (r.errors.length ? ` · ${r.errors.length} failed` : '');
       if (r.errors.length) console.warn('Errors:', r.errors);
     }
@@ -151,6 +173,7 @@ els.browseBtn.addEventListener('click', async () => {
   const p = await window.api.selectFolder();
   if (p) setFolder(p);
 });
+modeButtons.forEach((b) => b.addEventListener('click', () => !running && setMode(b.dataset.mode)));
 els.startBtn.addEventListener('click', start);
 els.cancelBtn.addEventListener('click', () => {
   window.api.cancel();
@@ -181,4 +204,4 @@ document.addEventListener('drop', async (e) => {
   else toast('Please drop a folder, not a file.');
 });
 
-resetProgress();
+setMode(mode);
